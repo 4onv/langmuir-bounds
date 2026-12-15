@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Langmuir Bounds · Adsorption isotherms</title>
+<meta name="description" content="Find the range of Langmuir adsorption curves consistent with your measured loading tolerances. Check extrapolation, saturation capacity and conflicts offline.">
+<style>
+*{box-sizing:border-box}
+:root{--ink:#102d3a;--muted:#506570;--line:#cfdae1;--purple:#5942b5;--orange:#a4380c}
+body{margin:0;font:15px/1.45 'Segoe UI',Arial,sans-serif;background:#edf2f5;color:var(--ink);font-variant-numeric:tabular-nums}
+nav,main{width:min(1180px,94%);margin:auto}
+header{background:white;border-bottom:1px solid var(--line)}
+nav,.brand,.row,.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+nav{padding:15px 0}.brand{font-size:23px;font-weight:700;letter-spacing:-.8px}
+.actions{justify-content:start;gap:8px}
+button,input,textarea,.button{font:inherit;color:inherit}
+button,.button{background:white;border:1px solid #9baeb8;padding:8px 13px;border-radius:5px;text-decoration:none;cursor:pointer;font-weight:600;font-size:14px}
+.primary{background:var(--purple);border-color:var(--purple);color:white}
+button:hover,.button:hover{box-shadow:inset 0 0 0 2px #a798ff}
+:focus-visible{outline:3px solid #dd650b;outline-offset:2px}
+[aria-disabled=true],:disabled{opacity:.5;cursor:default}
+h1,h2,p{margin:0}
+h1{font-size:clamp(25px,3.1vw,36px);letter-spacing:-1.1px;line-height:1.16;margin:4px 0}
+h2{font-size:19px;letter-spacing:-.4px}
+p,small{color:var(--muted)}small{font-size:13px}
+.intro{padding:23px 0 18px}
+#source{font-weight:650;color:var(--purple)}
+.grid{display:grid;grid-template-columns:minmax(0,2.15fr) minmax(320px,1fr);align-items:start;gap:16px;margin-bottom:16px}
+section,aside,details{background:white;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.pad{padding:18px 21px}
+#plot svg{display:block;width:100%;height:auto;touch-action:pan-y;cursor:crosshair}
+#plot text{font:13px 'Segoe UI',Arial,sans-serif;fill:#405962}
+.legend{display:flex;gap:16px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--muted);padding-top:10px}
+.legend span:before{content:'';display:inline-block;width:14px;height:10px;margin-right:6px;background:#d7d0ff;border:1px solid var(--purple)}
+.legend span:nth-child(2):before{width:8px;height:8px;border-radius:100%;background:var(--ink);border-color:var(--ink)}
+.legend span:last-child:before{background:var(--orange);width:3px;border:none}
+#message{padding:14px 21px;background:#f6f5ff;border-top:1px solid var(--line);color:#45358b}
+#conflict{padding:40px 24px;color:var(--orange);font-size:18px}
+aside{background:#102d3a;color:white}
+aside small,aside p{color:#d0e1ed}
+aside input{margin-left:6px;width:120px;padding:6px 9px;color:#102d3a;border:0;border-radius:4px}
+#answer{font-size:clamp(23px,2.1vw,30px);letter-spacing:-.7px;font-weight:650;color:#c9c1ff;margin:16px 0 0;overflow-wrap:anywhere}
+#status{margin-top:9px}
+.measure{margin:16px 0;padding-top:13px;border-top:1px solid #47606a}
+.measure b{display:block;font-size:20px;margin-top:3px}
+#note{font-size:14px}
+table{width:100%;border-collapse:collapse;text-align:right}
+th,td{padding:8px 13px;border-top:1px solid #dbe4eb}
+th{background:#f5f8fa;font-size:13px}
+td:first-child,th:first-child{text-align:left}
+input[type=checkbox]{width:16px;height:16px;vertical-align:middle;accent-color:var(--purple)}
+tr.omit{color:#687c86;background:#f4f7f8;text-decoration:line-through}
+tr.issue{background:#ffeddd;color:var(--orange)}
+.scroll{overflow:auto;max-height:480px}
+thead th{position:sticky;top:0}
+details p{margin-top:10px}
+summary{font-weight:650;cursor:pointer}
+footer{padding:0 0 20px;color:var(--muted);font-size:13px}
+a{color:var(--purple)}
+dialog{width:min(590px,96%);border:none;border-radius:9px;padding:22px;color:var(--ink)}
+dialog::backdrop{background:#102d3aa6}
+dialog p{margin:14px 0}
+textarea{font:15px/1.5 Consolas,monospace;white-space:pre;width:100%;padding:9px;margin-top:12px}
+input[type=file]{max-width:100%}
+#error{color:var(--orange)}
+@media(max-width:860px){
+ .grid{grid-template-columns:1fr}
+ .pad{padding:14px}.actions{gap:5px}button,.button{padding:7px 9px}
+ .intro{padding:17px 0}
+ .legend{gap:8px;font-size:12px}
+ th,td{padding:8px 6px;font-size:13px}
+}
+@media print{
+ @page{size:portrait;margin:10mm}
+ body{background:white;font-size:12px}main,nav{width:100%}
+ .grid{grid-template-columns:1.8fr 1fr;gap:8px}
+ .actions,footer,.hint{display:none}
+ .scroll{max-height:none;overflow:visible}
+ aside,aside small,aside p,#answer{color:black;background:white}
+ #answer,.measure b{font-size:16px}aside input{width:85px}
+ tr,aside,#plot{break-inside:avoid}
+ .pad,th,td{padding:6px}thead th{position:static}
+}
+</style></head>
+<body>
+<header><nav><div class="brand"><svg width="36" height="33" viewBox="0 0 36 33" aria-hidden="true"><path d="M2 31Q4 2 34 2V15Q10 15 2 31" fill="#d7d0ff" stroke="#5942b5" stroke-width="2.6"/></svg>Langmuir Bounds</div>
+<div class="actions"><button id="edit">Import data</button><button id="print">Print</button><a id="save" class="button primary" download="langmuir-bounds.csv">Export CSV</a></div></nav></header>
+<main>
+<div class="intro"><div id="source"></div><h1>How much uptake do the readings allow?</h1>
+<p>Compare single-site adsorption curves that stay within every selected tolerance.</p></div>
+<div class="grid">
+<section><div class="pad"><div class="row"><h2>Loading (mol/kg)</h2><small class="hint">Select a pressure on the plot</small></div>
+<div class="legend"><span>Allowed range</span><span>Reading ± tolerance</span><span>Target</span></div>
+<div id="plot"></div><div id="conflict" hidden></div></div>
+<p id="message"></p></section>
+<aside class="pad"><label>Target pressure <input type="number" min="0.000001" max="999999.999999" step="any" id="target" value="5"> bar</label>
+<div aria-live="polite"><div id="answer"></div><small>mol/kg at target pressure</small>
+<p id="status"></p>
+<div class="measure"><small>Saturation capacity Q (mol/kg)</small><b id="cap"></b></div>
+<div class="measure"><small>Affinity K (1/bar)</small><b id="affinity"></b></div>
+<p id="note"></p></div></aside></div>
+<div class="grid"><section>
+<div class="pad row"><h2 id="count">Readings</h2><div class="actions"><button id="low">Lowest 4 pressures</button><button id="all">Include all</button></div></div>
+<div class="scroll"><table><thead><tr><th>Use row</th><th>bar</th><th>mol/kg</th><th>± mol/kg</th></tr></thead><tbody id="rows"></tbody></table></div></section>
+<details class="pad" open><summary>Reading the bounds</summary>
+<p>Use one gas, adsorbent and temperature. Each row sets an absolute loading tolerance at a fixed pressure. Pressure error is excluded.</p>
+<p><strong>q = Q K P / (1 + K P)</strong></p>
+<p>The band shows pointwise limits, including limits approached by positive parameters. Different pressures may have different limiting curves. The two edges need not be single isotherms.</p>
+<p>These ranges depend on the model and your tolerances. They carry no statistical confidence level. Extrapolated values need independent validation.</p>
+</details></div>
+<footer class="row"><span>Langmuir Bounds 0.1.0 · Local calculations only</span><a href="https://github.com/4onv/langmuir-bounds">Method, tests and examples</a></footer>
+</main>
+<dialog id="editor" aria-labelledby="title">
+<div class="row"><h2 id="title">Import an isotherm</h2><button id="cancel">Cancel</button></div>
+<p>Paste a spreadsheet range or open a CSV with 2–50 rows. Enter absolute pressure in bar, loading in mol/kg and absolute tolerance in mol/kg. Include the header.</p>
+<input id="file" type="file" accept=".csv,.txt,.tsv" aria-label="Open CSV or TSV">
+<textarea id="raw" rows="11" spellcheck="false" aria-label="Input readings"></textarea>
+<p id="error" role="alert"></p>
+<div class="row"><button id="demo">Load synthetic example</button><button id="apply" class="primary">Use readings</button></div>
+</dialog>
+<script type="text/plain" id="example">bar,mol_kg,tolerance
+0.02,0.07843,0.014
+0.05,0.19048,0.014
+0.08,0.29630,0.014
+0.10,0.36364,0.014
+0.50,1.33333,0.04
+1,2,0.04
+3,3,0.04
+7,3.5,0.04</script>
+<script id="engine">
+'use strict';
+const scale=1000000n;
+function decimal(value,label,positive=false){
+  const s=String(value).trim();
+  if(!/^\d{1,6}(?:\.\d{1,6})?$/.test(s))
+    throw Error(label+' needs a nonnegative decimal with up to six digits on either side of the point.');
+  const [whole,part='']=s.split('.');
+  const n=BigInt(whole)*scale+BigInt(part.padEnd(6,'0'));
+  if(positive&&!n)throw Error(label+' must be positive.');
+  return n;
+}
+const unit=x=>Number(x)/1e6;
+function parse(text){
+  if(typeof text!=='string'||text.length>20000)throw Error('Use at most 20,000 characters.');
+  const lines=text.replace(/^\uFEFF/,'').trimEnd().split(/\r?\n/);
+  const sep=lines[0].includes('\t')?'\t':',';
+  const split=line=>line.split(sep).map(x=>x.trim());
+  if(split(lines[0]).join(',')!=='bar,mol_kg,tolerance')throw Error('Expected header bar,mol_kg,tolerance');
+  if(lines.length<3||lines.length>51)throw Error('Supply 2–50 data rows.');
+  return lines.slice(1).map((line,i)=>{
+    const f=split(line),row=i+2;
+    if(f.length!==3)throw Error('Row '+row+' needs three values.');
+    const p=decimal(f[0],'Row '+row+' pressure',true);
+    const q=decimal(f[1],'Row '+row+' loading');
+    const t=decimal(f[2],'Row '+row+' tolerance');
+    return {p,q,t,row};
+  });
+}
+
+// Loading in mol/kg = p / (a + b*p), where p is pressure in millionths
+// of a bar, a = 10^6/(Q*K) and b = 1/Q. Work with the closed inequalities
+// first. Homogeneous coordinates avoid rounding on touching constraints.
+function region(points){
+  const lines=[[1n,0n,0n],[0n,1n,0n]]; // A*a + B*b >= C
+  let bounded=false;
+  for(const {p,q,t} of points){
+    const hi=q+t,lo=q-t;
+    if(!hi)return null;
+    lines.push([hi,hi*p,scale*p]);
+    if(lo>0n){
+      bounded=true;
+      lines.push([-lo,-lo*p,-scale*p]);
+    }
+  }
+  const vertices=[];
+  for(let i=0;i<lines.length;i++){
+    const [A,B,C]=lines[i];
+    for(let j=0;j<i;j++){
+      const [E,F,G]=lines[j];
+      let d=A*F-E*B;
+      if(!d)continue;
+      let a=C*F-G*B,b=A*G-E*C;
+      if(d<0n){a=-a;b=-b;d=-d}
+      if(a<0n||b<0n||!lines.every(([x,y,z])=>x*a+y*b>=z*d))continue;
+      vertices.push({a,b,d});
+    }
+  }
+  // An axis alone only gives a limiting law. A convex combination of
+  // witnesses for a>0 and b>0 gives a finite positive parameter pair.
+  if(!vertices.length||!vertices.some(v=>v.a>0n)||!vertices.some(v=>v.b>0n))return null;
+  const range=fn=>{
+    const values=vertices.map(fn);
+    return [Math.min(...values),Math.max(...values)];
+  };
+  const ratio=(x,y)=>y===0n?Infinity:Number(x)/Number(y);
+  return {
+    capacity:bounded?range(v=>ratio(v.d,v.b)):[0,Infinity],
+    affinity:bounded?range(v=>ratio(scale*v.b,v.a)):[0,Infinity],
+    at(p){
+      if(typeof p!=='bigint'||p<0n)throw Error('Pressure must be a nonnegative scaled integer.');
+      if(!p)return [0,0];
+      const [low,high]=range(v=>ratio(p*v.d,v.a+v.b*p));
+      return [bounded?low:0,high];
+    }
+  };
+}
+
+// Removing any remaining row restores feasibility for this subset.
+// A monotone deletion pass suffices. There may be other conflicts.
+function conflict(points){
+  if(region(points))return [];
+  let subset=points.slice();
+  for(const point of points){
+    const rest=subset.filter(v=>v!==point);
+    if(rest.length&&!region(rest))subset=rest;
+  }
+  return subset.map(v=>v.row);
+}
+function scan(points,r,target){
+  const end=points.reduce((m,x)=>m>x.p?m:x.p,target);
+  const pressures=new Set([target,...points.map(x=>x.p)]);
+  for(let i=0n;i<=200n;i++)pressures.add(end*i/200n);
+  return [...pressures].sort((a,b)=>Number(a-b)).map(p=>({p,band:r.at(p)}));
+}
+function csv(points,r,target,source){
+  const lines=['source,kind,source_row,bar,mol_kg,tolerance,lower_mol_kg,upper_mol_kg,capacity_low,capacity_high,K_low_per_bar,K_high_per_bar'];
+  const add=(kind,p,band,row='',q='',t='')=>{
+    const fields=[source,kind,row,unit(p),q,t,...band,...r.capacity,...r.affinity];
+    lines.push(fields.map(x=>x===Infinity?'unbounded':x).join(','));
+  };
+  add('target',target,r.at(target));
+  for(const x of points)add('input',x.p,r.at(x.p),x.row,unit(x.q),unit(x.t));
+  for(const x of scan(points,r,target))add('curve',x.p,x.band);
+  return lines.join('\r\n')+'\r\n';
+}
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const example=$('example').textContent.trim();
+let raw=example,data=parse(raw),selected=new Set(data.map(x=>x.row)),redraw=()=>{};
+const fmt=x=>x===Infinity?'Unbounded':String(Number(x.toPrecision(5)));
+const label=([lo,hi])=>lo===hi?fmt(lo):fmt(lo)+' – '+fmt(hi);
+function plot(points,r,target){
+  const samples=scan(points,r,target);
+  const width=Math.max(305,$('plot').clientWidth),height=width<500?255:305;
+  const left=66,right=width-24,top=22,bottom=height-49;
+  const end=unit(samples.at(-1).p);
+  const ceiling=Math.max(samples.at(-1).band[1],...points.map(x=>unit(x.q+x.t)))*1.08;
+  const X=p=>left+unit(p)/end*(right-left),Y=q=>bottom-q/ceiling*(bottom-top);
+  const line=(x,y,u,v,color='#d8e1e7',stroke=1)=>'<line x1="'+x+'" y1="'+y+'" x2="'+u+'" y2="'+v+'" stroke="'+color+'" stroke-width="'+stroke+'"/>';
+  const text=(x,y,t,anchor='middle')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'">'+t+'</text>';
+  let svg='';
+  for(let i=0;i<=4;i++){
+    const y=Y(ceiling*i/4),tx=left+(right-left)*i/4;
+    svg+=line(left,y,right,y)+text(left-8,y+4,Number((ceiling*i/4).toPrecision(3)),'end');
+    svg+=text(tx,bottom+19,Number((end*i/4).toPrecision(3)),i===4?'end':'middle');
+  }
+  svg+=text((right+left)/2,height-5,'Pressure (bar)');
+  const edge=(rows,index)=>rows.map(s=>X(s.p)+','+Y(s.band[index])).join(' ');
+  svg+='<polygon points="'+edge(samples,0)+' '+edge(samples.slice().reverse(),1)+'" fill="#d7d0ff" stroke="#5942b5" stroke-width="1.8"/>';
+  const x=X(target);
+  svg+=line(x,top,x,bottom,'#a4380c',2);
+  for(const q of r.at(target))svg+='<circle cx="'+x+'" cy="'+Y(q)+'" r="4" fill="#a4380c"/>';
+  for(const row of points){
+    const xp=X(row.p),y1=Y(unit(row.q+row.t)),y2=Y(Math.max(0,unit(row.q-row.t)));
+    svg+=line(xp,y1,xp,y2,'#102d3a',1.7)+line(xp-4,y1,xp+4,y1,'#102d3a')+line(xp-4,y2,xp+4,y2,'#102d3a');
+    svg+='<circle cx="'+xp+'" cy="'+Y(unit(row.q))+'" r="4" fill="#102d3a" stroke="white"><title>Row '+row.row+' · '+unit(row.p)+' bar, '+unit(row.q)+' mol/kg</title></circle>';
+  }
+  $('plot').innerHTML='<svg viewBox="0 0 '+width+' '+height+'" role="img" aria-label="Pointwise loading bounds and selected observations. Use the target input to read bounds at any pressure.">'+svg+'</svg>';
+  $('plot').onclick=e=>{
+    const px=(e.clientX-$('plot').getBoundingClientRect().left)*width/$('plot').clientWidth;
+    $('target').value=String(Math.max(0.000001,Number((Math.min(1,Math.max(0,(px-left)/(right-left)))*end).toFixed(6))));
+    render();
+  };
+}
+function render(){
+  const source=raw.trim().replaceAll('\r','')===example?'synthetic':'custom';
+  const points=data.filter(x=>selected.has(x.row));
+  $('source').textContent=source==='synthetic'?'Synthetic example':'Imported readings';
+  $('count').textContent=points.length+' of '+data.length+' readings';
+  $('low').disabled=data.length<=4;
+  const save=$('save');
+  if(save.href)URL.revokeObjectURL(save.href);
+  save.removeAttribute('href');save.setAttribute('aria-disabled','true');
+  $('print').disabled=true;
+  for(const d of data)$('r'+d.row).className=selected.has(d.row)?'':'omit';
+  let target;
+  try{target=decimal($('target').value,'Target pressure',true)}
+  catch(e){return clearResult(e.message)}
+  if(points.length<2)return clearResult('Include at least two readings.');
+  const r=region(points);
+  if(!r){
+    const rows=conflict(points);
+    rows.forEach(row=>$('r'+row).className='issue');
+    return clearResult('No finite positive Langmuir model fits. Check CSV row'+(rows.length>1?'s ':' ')+rows.join(', ')+'.',
+      'The highlighted rows form one minimal conflict. Review units, tolerances and model assumptions before excluding a measurement.');
+  }
+  $('conflict').hidden=true;
+  $('plot').hidden=false;
+  const p=points.map(x=>unit(x.p)),outside=unit(target)<Math.min(...p)||unit(target)>Math.max(...p);
+  $('answer').textContent=label(r.at(target));
+  $('status').textContent=outside?'Extrapolation beyond selected pressures':'Within selected pressure range';
+  $('cap').textContent=label(r.capacity);
+  $('affinity').textContent=label(r.affinity);
+  $('note').textContent='Bounds are rounded. The CSV includes unrounded numerical results.';
+  $('message').textContent=r.capacity[1]===Infinity?
+    'No finite upper bound on capacity. A near-linear isotherm can still satisfy these tolerances.':
+    'Capacity has a finite upper bound for this selection. '+(points.length>4?'Try the lowest four pressures to check how much the high-pressure readings contribute.':'Compare the result with all measurements included.');
+  redraw=()=>plot(points,r,target);
+  redraw();
+  save.href=URL.createObjectURL(new Blob([csv(points,r,target,source)],{type:'text/csv'}));
+  save.removeAttribute('aria-disabled');
+  $('print').disabled=false;
+}
+function clearResult(message,hint='Correct the input to update the plot and export.'){
+  redraw=()=>{};$('plot').hidden=true;$('plot').replaceChildren();
+  $('conflict').hidden=false;$('conflict').textContent=message;
+  for(const key of ['answer','cap','affinity'])$(key).textContent='—';
+  $('note').textContent='';$('status').textContent='No prediction';
+  $('message').textContent=hint;
+}
+function choose(points){
+  selected=new Set(points.map(d=>d.row));
+  $('rows').innerHTML=data.map(d=>'<tr id="r'+d.row+'"><td><label><input type="checkbox" id="c'+d.row+'" '+(selected.has(d.row)?'checked':'')+'> '+d.row+'</label></td><td>'+unit(d.p)+'</td><td>'+unit(d.q)+'</td><td>'+unit(d.t)+'</td></tr>').join('');
+  for(const d of data)$('c'+d.row).onchange=e=>{
+    if(e.target.checked)selected.add(d.row);else selected.delete(d.row);
+    render();
+  };
+  render();
+}
+$('target').oninput=render;
+$('all').onclick=()=>choose(data);
+$('low').onclick=()=>choose(data.slice().sort((a,b)=>Number(a.p-b.p)).slice(0,4));
+$('print').onclick=()=>window.print();
+$('edit').onclick=()=>{$('raw').value=raw;$('error').textContent='';$('editor').showModal()};
+$('cancel').onclick=()=>$('editor').close();
+$('demo').onclick=()=>{$('raw').value=example;$('error').textContent=''};
+$('file').onchange=async()=>{
+  const f=$('file').files[0];
+  if(!f)return;
+  $('apply').disabled=true;
+  try{
+    if(f.size>20000)throw Error('Limit files to 20 KB.');
+    $('raw').value=await f.text();$('error').textContent='';
+  }catch(e){$('error').textContent=e.message}
+  finally{$('file').value='';$('apply').disabled=false}
+};
+$('apply').onclick=()=>{
+  try{
+    const values=parse($('raw').value);
+    data=values;raw=$('raw').value;$('editor').close();choose(data);
+  }catch(e){$('error').textContent=e.message}
+};
+window.addEventListener('resize',()=>redraw());
+choose(data);
+</script></body></html>
