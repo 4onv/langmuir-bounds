@@ -9,6 +9,24 @@ const demo=read('synthetic.csv'),sample=parse(demo);
 const rows=text=>parse('bar,mol_kg,tolerance\n'+text);
 const approx=(x,y)=>assert.ok(Math.abs(x-y)<=1e-11*Math.max(1,Math.abs(y)),x+' differs from '+y);
 
+test('SI pressure headers preserve bounds and normalized CSV values',()=>{
+  const base=rows('0.5,3,0\n1.5,4.5,0');
+  for(const [symbol,x,y] of [['Pa',50000,150000],['kPa',50,150],['MPa',0.05,0.15]]){
+    const input=parse([symbol+',mol_kg,tolerance',x+',3,0',y+',4.5,0'].join('\n').replaceAll(',','\t'));
+    assert.deepEqual(input,base);
+    const r=region(input);
+    assert.deepEqual(r.at(decimal(2.5)),[5,5]);
+    assert.equal(csv(input,r,decimal(2.5),'custom'),csv(base,region(base),decimal(2.5),'custom'));
+  }
+});
+test('unit conversion respects the exact pressure grid and range',()=>{
+  const table=(symbol,p)=>parse(symbol+',mol_kg,tolerance\n'+p+',1,0\n1,2,0');
+  assert.equal(table('Pa','99999999999.9')[0].p,999999999999n);
+  assert.equal(table('MPa','0.0000001')[0].p,1n);
+  assert.equal(table('kPa','0.0001')[0].p,1n);
+  for(const [symbol,p] of [['Pa','1.01'],['kPa','0.00001'],['MPa','100000'],['bar','0.0000001'],['barg','1'],['psi','1']])
+    assert.throws(()=>table(symbol,p));
+});
 test('the embedded synthetic example recovers the generating curve',()=>{
   assert.equal(html.match(/id="example">([\s\S]*?)<\/script>/)[1],demo);
   const r=region(sample);

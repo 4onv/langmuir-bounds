@@ -28,11 +28,14 @@ bar,mol_kg,tolerance
 
 These two synthetic exact points give Q = 6 mol/kg and K = 2/bar. Set the target to 2.5 bar to reproduce 5 mol/kg.
 
-- **bar** is positive absolute pressure. The calculation treats it as exact.
+- **bar**, **Pa**, **kPa** or **MPa** names the absolute pressure unit for the entire first column. The calculation treats pressure as exact. The target, plot, readings and exported pressures always use bar. Affinity is in 1/bar.
+
+For example, replace the first column above with `kPa`, `50` and `150`. The same 2.5 bar target still gives 5 mol/kg. [One bar is 100 kPa](https://www.nist.gov/blogs/taking-measure/under-pressure-blaise-pascal-barometer-and-bike-tires). Pressure accepts up to 11 integer and seven fractional digits. Values must convert exactly to multiples of 0.000001 bar (0.1 Pa) between 0.000001 and 999999.999999 bar. Finer values are rejected to preserve the measurement constraints. Convert gauge readings to absolute pressure before import.
+
 - **mol_kg** is nonnegative uptake in mol/kg.
 - **tolerance** is the nonnegative absolute half-width in mol/kg. Zero enforces equality. Choose tolerances from your measurement basis. The worksheet assigns no probability to the interval.
 
-Use 2–50 readings, plain decimal points, up to six digits before and after the decimal point, and no quoted fields. Files are limited to 20 kB. Replicates are separate constraints. Row numbers include the header. Refreshing resets your changes.
+Use 2–50 readings, plain decimal points, up to six digits before and after the decimal point for loadings and tolerances, and no quoted fields. Files are limited to 20 kB. Replicates are separate constraints. Row numbers include the header. Refreshing resets your changes.
 
 **When no model fits**, the worksheet flags one conflicting subset. Removing any one of those readings from that subset restores compatibility within it. Other conflicts may remain in the full table. Check units, measurement conditions, tolerances and model choice before excluding readings.
 

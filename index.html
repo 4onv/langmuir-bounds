@@ -108,11 +108,11 @@ input[type=file]{max-width:100%}
 <p>The band shows pointwise limits, including limits approached by positive parameters. Different pressures may have different limiting curves. The two edges need not be single isotherms.</p>
 <p>These ranges depend on the model and your tolerances. They carry no statistical confidence level. Extrapolated values need independent validation.</p>
 </details></div>
-<footer class="row"><span>Langmuir Bounds 0.1.0 · Local calculations only</span><a href="https://github.com/4onv/langmuir-bounds">Method, tests and examples</a></footer>
+<footer class="row"><span>Langmuir Bounds 0.2.0 · Local calculations only</span><a href="https://github.com/4onv/langmuir-bounds">Method, tests and examples</a></footer>
 </main>
 <dialog id="editor" aria-labelledby="title">
 <div class="row"><h2 id="title">Import an isotherm</h2><button id="cancel">Cancel</button></div>
-<p>Paste a spreadsheet range or open a CSV with 2–50 rows. Enter absolute pressure in bar, loading in mol/kg and absolute tolerance in mol/kg. Include the header.</p>
+<p>Paste a spreadsheet range or open a CSV with 2–50 rows. Enter absolute pressure in bar, Pa, kPa or MPa (name the first column with that unit), loading in mol/kg and absolute tolerance in mol/kg. Target pressure and exports use bar.</p>
 <input id="file" type="file" accept=".csv,.txt,.tsv" aria-label="Open CSV or TSV">
 <textarea id="raw" rows="11" spellcheck="false" aria-label="Input readings"></textarea>
 <p id="error" role="alert"></p>
@@ -140,17 +140,33 @@ function decimal(value,label,positive=false){
   return n;
 }
 const unit=x=>Number(x)/1e6;
+// Each pressure tick is 0.1 Pa. Convert before checking the bar range.
+const pressureScale=new Map([['bar',1000000n],['Pa',10n],['kPa',10000n],['MPa',10000000n]]);
+function pressure(value,symbol,row){
+  const label='Row '+row+' pressure';
+  if(!/^\d{1,11}(?:\.\d{1,7})?$/.test(value))
+    throw Error(label+' needs a plain decimal with at most seven fractional digits.');
+  const [whole,part='']=value.split('.');
+  const scaled=BigInt(whole+part)*pressureScale.get(symbol);
+  const divisor=10n**BigInt(part.length);
+  if(scaled%divisor)throw Error(label+' cannot be converted exactly to 0.000001 bar. Check the instrument resolution.');
+  const p=scaled/divisor;
+  if(!p||p>=1000000n*scale)throw Error(label+' must be 0.000001 to 999999.999999 bar after conversion.');
+  return p;
+}
 function parse(text){
   if(typeof text!=='string'||text.length>20000)throw Error('Use at most 20,000 characters.');
   const lines=text.replace(/^\uFEFF/,'').trimEnd().split(/\r?\n/);
   const sep=lines[0].includes('\t')?'\t':',';
   const split=line=>line.split(sep).map(x=>x.trim());
-  if(split(lines[0]).join(',')!=='bar,mol_kg,tolerance')throw Error('Expected header bar,mol_kg,tolerance');
+  const h=split(lines[0]);
+  if(h.length!==3||!pressureScale.has(h[0])||h[1]!=='mol_kg'||h[2]!=='tolerance')
+    throw Error('Expected header bar,mol_kg,tolerance with bar, Pa, kPa or MPa in the first column.');
   if(lines.length<3||lines.length>51)throw Error('Supply 2–50 data rows.');
   return lines.slice(1).map((line,i)=>{
     const f=split(line),row=i+2;
     if(f.length!==3)throw Error('Row '+row+' needs three values.');
-    const p=decimal(f[0],'Row '+row+' pressure',true);
+    const p=pressure(f[0],h[0],row);
     const q=decimal(f[1],'Row '+row+' loading');
     const t=decimal(f[2],'Row '+row+' tolerance');
     return {p,q,t,row};
@@ -276,7 +292,8 @@ function plot(points,r,target){
 function render(){
   const source=raw.trim().replaceAll('\r','')===example?'synthetic':'custom';
   const points=data.filter(x=>selected.has(x.row));
-  $('source').textContent=source==='synthetic'?'Synthetic example':'Imported readings';
+  const inputUnit=raw.trimStart().split(/[,\t]/,1)[0].trim();
+  $('source').textContent=source==='synthetic'?'Synthetic example':inputUnit==='bar'?'Imported readings in bar':'Converted '+inputUnit+' to bar';
   $('count').textContent=points.length+' of '+data.length+' readings';
   $('low').disabled=data.length<=4;
   const save=$('save');
